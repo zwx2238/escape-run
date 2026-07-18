@@ -6,17 +6,28 @@
 //  • checks for a new version on load and whenever the tab is refocused,
 //  • when a new worker has installed and one already controls the page, shows a
 //    small "update" toast — one tap applies it and reloads once.
-// Assets also refresh in the background (stale-while-revalidate in sw.js), so
-// even a player who ignores the toast is at most one reload behind.
+//
+// The SW never calls clients.claim() (to keep every load's module graph
+// version-consistent — see sw.js), so we drive the post-update reload here:
+// after the user taps update, the waiting worker skipWaiting()s and moves to
+// "activated"; we reload once then, so the fresh navigation loads entirely from
+// the new version. (controllerchange is kept as a belt-and-braces fallback.)
 
 let toastShown = false;
+let applying = false;
+
+function reloadOnce() {
+  if (applying) return;
+  applying = true;
+  window.location.reload();
+}
 
 export function registerServiceWorker() {
   if (!("serviceWorker" in navigator)) return;
 
   window.addEventListener("load", async () => {
     // Was the page already controlled by a SW when it loaded? If not, this is a
-    // first install and we must NOT reload when it claims the page.
+    // first install and we must NOT reload when it takes control.
     const hadController = !!navigator.serviceWorker.controller;
 
     let reg;
@@ -26,12 +37,10 @@ export function registerServiceWorker() {
       return;
     }
 
-    // Reload exactly once when a new worker takes control.
-    let refreshing = false;
+    // Fallback: if the browser ever does switch controllers, reload once.
     navigator.serviceWorker.addEventListener("controllerchange", () => {
-      if (refreshing || !hadController) return;
-      refreshing = true;
-      window.location.reload();
+      if (!hadController) return;
+      reloadOnce();
     });
 
     // A worker may already be waiting from a previous visit.
@@ -69,6 +78,12 @@ function showUpdateToast(worker) {
   toast.addEventListener("click", () => {
     toast.disabled = true;
     toast.textContent = "Updating…";
+    // Reload as soon as the new worker takes over (it activates after
+    // skipWaiting). This gives a single, all-new module graph.
+    worker.addEventListener("statechange", () => {
+      if (worker.state === "activated") reloadOnce();
+    });
+    if (worker.state === "activated") reloadOnce();
     worker.postMessage({ type: "SKIP_WAITING" });
   });
 

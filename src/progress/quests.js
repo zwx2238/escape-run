@@ -2,8 +2,9 @@
 // objectives that make each session feel purposeful. Reset daily; earned, local,
 // no pressure (missing a day just gives you fresh quests tomorrow).
 import { mulberry32 } from "../util.js";
-import { SKILL_ORDER, skillMeta } from "../skills/index.js";
+import { skillMeta } from "../skills/index.js";
 import { dailyKey } from "./daily.js";
+import { unlockedSkills } from "./unlocks.js";
 
 const TEMPLATES = [
   { type: "correct", make: (r) => ({ target: 6 + Math.floor(r() * 6), reward: 4 }),
@@ -14,7 +15,7 @@ const TEMPLATES = [
     label: (q) => `Finish ${q.target} missions`, icon: "🏁" },
   { type: "threeStar", make: () => ({ target: 1, reward: 5 }),
     label: () => `Earn a 3-star mission`, icon: "⭐" },
-  { type: "skill", make: (r) => ({ target: 1, reward: 4, param: SKILL_ORDER[Math.floor(r() * SKILL_ORDER.length)] }),
+  { type: "skill", make: (r, skills) => ({ target: 1, reward: 4, param: skills[Math.floor(r() * skills.length)] }),
     label: (q) => `Practise ${skillMeta(q.param).name}`, icon: "🎯" },
 ];
 
@@ -24,13 +25,13 @@ function seedFrom(key) {
   return h >>> 0;
 }
 
-function generate(key) {
+function generate(key, skills) {
   const rng = mulberry32(seedFrom("quests:" + key));
   const order = TEMPLATES.map((t, i) => [i, rng()]).sort((a, b) => a[1] - b[1]).map((x) => x[0]);
   const list = [];
   for (let i = 0; i < 3; i++) {
     const t = TEMPLATES[order[i]];
-    const base = t.make(rng);
+    const base = t.make(rng, skills);
     const q = { id: `${t.type}-${i}`, type: t.type, icon: t.icon, progress: 0, done: false, ...base };
     q.text = t.label(q);
     list.push(q);
@@ -42,7 +43,7 @@ function generate(key) {
 export function ensureQuests(state, key = dailyKey()) {
   if (state.quests.key !== key || !state.quests.list.length) {
     state.quests.key = key;
-    state.quests.list = generate(key);
+    state.quests.list = generate(key, unlockedSkills(state));
   }
   return state.quests.list;
 }

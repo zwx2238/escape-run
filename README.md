@@ -38,8 +38,9 @@ other parents and teachers to read, fork, and improve.
 - **Privacy by design.** No accounts, no analytics, no network calls. All
   progress is stored in `localStorage` on the device. Nothing ever leaves the
   browser. (Verify it yourself — open DevTools → Network.)
-- **Evidence-based content.** The five skills are chosen because they're strong,
-  well-replicated predictors of early-elementary math achievement (see below).
+- **Evidence-based content.** The eight skills are chosen because they're strong,
+  well-replicated predictors of early-elementary math achievement, and they map
+  onto the India NCERT primary-maths curriculum (see below).
 - **It teaches, not just tests.** A friendly mascot (Pip) guides a hands-on
   tutorial, explains a wrong answer with a visual and a second chance, offers
   optional hints, and gives a quick modeled example when a skill levels up.
@@ -56,7 +57,7 @@ other parents and teachers to read, fork, and improve.
   build time — the browser never calls any audio API, and a procedural WebAudio
   synth fallback keeps things working if the files are absent.
 
-## The five skills (and the research behind them)
+## The eight skills (and the research behind them)
 
 | Skill | In game | Why it's here |
 |------|---------|---------------|
@@ -65,6 +66,14 @@ other parents and teachers to read, fork, and improve.
 | **Arithmetic fluency** | *Speed Math — quick add/subtract* | Fluency frees working memory for harder math. |
 | **Patterning** | *What's Next? — extend the pattern* | Builds algebraic reasoning and executive function. |
 | **Number bonds / make-10** | *Make It Whole — part-whole composition* | Composing/decomposing number is core number sense. |
+| **Multiplication & division** | *Super Groups — equal groups, times tables, fair sharing* | Repeated addition → multiplicative thinking; the gateway to Class 2–3 maths. |
+| **Shape & space** | *Shape Shadows — name shapes, corners, silhouettes, solids, equal parts* | Early geometry & spatial sense; a gentle on-ramp for the youngest players. |
+| **Fractions** | *Fair Share — halves, quarters, sharing a group* | Fair-share intuition is the foundation for rational number. |
+
+The last three roads start **locked** and open as *mystery roads* on the
+Adventure Map when their prerequisites are met (e.g. Super Groups opens at Speed
+Math level 4), so a child meets one new idea at a time. Unlocking one is a little
+celebration of its own.
 
 **Upper levels (6–7).** Each skill extends past its original cap for kids who
 master the basics: doubles & halves and missing-number equations (`? + 4 = 9` —
@@ -73,6 +82,23 @@ place-value parts (`30 + ? = 34`) in *Make It Whole*, counting in rows of ten
 in *Number Fuel*, transposed-digit comparisons (34 vs 43) in *Big & Small*, and
 descending & two-attribute patterns in *What's Next?*. Number-line estimation
 (Siegler & Booth) is on the roadmap but not yet in the game.
+
+**Curriculum mapping (India NCERT).** Each road maps onto a primary-maths strand,
+so the play is transparent to parents and teachers:
+
+| Road | NCERT strand |
+|------|--------------|
+| Number Fuel | Numbers 1–20 · Class 1 |
+| Big & Small | Comparing Numbers · Class 1–2 |
+| Speed Math | Addition & Subtraction · Class 1–2 |
+| What's Next? | Patterns · Class 1–3 |
+| Make It Whole | Making 10 / Number Bonds · Class 1–2 |
+| Super Groups | Grouping & Sharing (× ÷) · Class 2–3 |
+| Shape Shadows | Shapes & Space / Shadows · Class 1–3 |
+| Fair Share | Fair Share — halves & quarters · Class 3 |
+
+Content stays within the Class 3 ceiling on purpose: no remainders, no fractions
+beyond halves/quarters, tables to ten.
 
 **How difficulty, review & feedback work**
 
@@ -200,14 +226,16 @@ export function generate(level, rng) {
 ```
 
 Register it in `src/skills/index.js` (add to `SKILLS` and `SKILL_ORDER`), give it
-a default entry in `src/progress/save.js` (`SKILL_IDS`), and it automatically
-gets adaptive difficulty, spaced review, a map card, and results tracking.
+a default entry in `src/progress/save.js` (`SKILL_IDS`), and — so it's playable
+right away — add its id to `BASE_UNLOCKED` in `src/progress/unlocks.js` (or give
+it an unlock rule to make it a *mystery road*). It then automatically gets
+adaptive difficulty, spaced review, a map card, and results tracking.
 
 ## How it was built
 
 Escape Run was **vibe-coded** — designed and written almost entirely by
 prompting an AI coding agent in natural language, iterating feature by feature
-(gameplay, the five skills, adaptive difficulty and spaced repetition, the
+(gameplay, the eight skills, adaptive difficulty and spaced repetition, the
 mascot-guided tutorial, teaching feedback, the daily/quests/trophies loop, and
 the ElevenLabs-generated audio).
 

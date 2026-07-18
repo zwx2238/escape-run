@@ -5,6 +5,7 @@ import { get } from "../progress/save.js";
 import { SKILL_ORDER, skillMeta } from "../skills/index.js";
 import { masteryProgress } from "../progress/mastery.js";
 import { dueSkills } from "../progress/scheduler.js";
+import { isSkillUnlocked, skillUnlockHint } from "../progress/unlocks.js";
 import { sfx } from "../engine/audio.js";
 
 export function showMap(nav) {
@@ -13,6 +14,7 @@ export function showMap(nav) {
 
   const cards = SKILL_ORDER.map((id) => {
     const m = skillMeta(id);
+    if (!isSkillUnlocked(st, id)) return lockedCard(m);
     const sk = st.skills[id];
     const prog = Math.round(masteryProgress(sk, id) * 100);
     return el(
@@ -46,6 +48,29 @@ export function showMap(nav) {
   ]);
 
   showScreen(el("div", { class: "screen sheet" }, [card]));
+}
+
+// A "mystery road": a locked skill shown as a teaser with its unlock hint, so
+// the child sees there's more to come without being able to jump ahead.
+function lockedCard(m) {
+  return el(
+    "button",
+    {
+      class: "world locked",
+      disabled: "true",
+      "aria-label": `Locked road. ${skillUnlockHint(m.id)}`,
+    },
+    [
+      el("div", { class: "row", style: "justify-content:space-between;width:100%" }, [
+        el("span", { style: "font-size:26px", text: "🔒" }),
+        el("span", { style: "font-size:26px;opacity:.6", text: "?" }),
+      ]),
+      el("div", {}, [
+        el("div", { text: "Mystery Road" }),
+        el("small", { text: skillUnlockHint(m.id) }),
+      ]),
+    ]
+  );
 }
 
 function shade(hex) {

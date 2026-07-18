@@ -4,6 +4,7 @@
 // scheduler surfaces skills that are "due" so practice is distributed over time
 // (the spacing effect) — gently, never with "review or lose progress" pressure.
 import { SKILL_ORDER } from "../skills/index.js";
+import { isSkillUnlocked } from "./unlocks.js";
 
 // Review interval per box, in "learning days".
 const INTERVAL = { 1: 1, 2: 2, 3: 4, 4: 7, 5: 15 };
@@ -14,10 +15,11 @@ export function isDue(skillObj, today) {
   return today - skillObj.lastPlayedDay >= interval;
 }
 
-// Skills that are due for review, most overdue first.
+// Skills that are due for review, most overdue first. Locked skills never
+// surface — the child only meets a road once it's open.
 export function dueSkills(state) {
   const today = state.day;
-  return SKILL_ORDER.filter((id) => isDue(state.skills[id], today)).sort((a, b) => {
+  return SKILL_ORDER.filter((id) => isSkillUnlocked(state, id) && isDue(state.skills[id], today)).sort((a, b) => {
     const la = state.skills[a].lastPlayedDay ?? -999;
     const lb = state.skills[b].lastPlayedDay ?? -999;
     return la - lb;
@@ -32,7 +34,7 @@ export function markPracticed(state, skillId) {
 // plays don't repeat the same skill, while still preferring skills that are due
 // for spaced review.
 export function nextSkill(state) {
-  const order = SKILL_ORDER;
+  const order = SKILL_ORDER.filter((id) => isSkillUnlocked(state, id));
   const last = state.lastPlayedSkill;
   const start = last && order.includes(last) ? (order.indexOf(last) + 1) % order.length : 0;
   const rotated = [...order.slice(start), ...order.slice(0, start)];

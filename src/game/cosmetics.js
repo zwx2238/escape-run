@@ -44,6 +44,17 @@ export const WORLDS = {
   },
 };
 
+// A special twilight palette used only during Shape Shadows missions, for
+// shadow-theatre ambience. Not purchasable — it's a per-mission mood, not a skin.
+export const DUSK_WORLD = {
+  name: "Shadow Theatre",
+  sky: ["#1e1b4b", "#4c1d95"],
+  ground: "#2e1065",
+  road: "#312e81",
+  line: "rgba(216,200,255,.7)",
+  cost: 0,
+};
+
 export function worldList() {
   return Object.entries(WORLDS).map(([id, w]) => ({ id, ...w }));
 }

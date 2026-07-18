@@ -7,6 +7,19 @@ import { masteryProgress, accuracy } from "../progress/mastery.js";
 import { setSetting, getSetting } from "../progress/settings.js";
 import { sfx } from "../engine/audio.js";
 
+// Which NCERT (India) primary-maths strand each skill maps onto. Shown to
+// grown-ups so the play maps transparently to the school curriculum.
+const NCERT = {
+  counting: "Numbers 1–20 · Class 1",
+  comparison: "Comparing Numbers · Class 1–2",
+  arithmetic: "Addition & Subtraction · Class 1–2",
+  patterning: "Patterns · Class 1–3",
+  bonds: "Making 10 / Number Bonds · Class 1–2",
+  groups: "Grouping & Sharing (× ÷) · Class 2–3",
+  shapes: "Shapes & Space / Shadows · Class 1–3",
+  fractions: "Fair Share (halves & quarters) · Class 3",
+};
+
 export function showParentZone(nav) {
   const a = 10 + Math.floor(Math.random() * 30);
   const b = 10 + Math.floor(Math.random() * 30);
@@ -80,6 +93,12 @@ function dashboard(nav) {
       el("li", { html: "<b>Mastery, not grinding</b> — progress reflects understanding." }),
       el("li", { html: "Skills chosen for strong evidence: subitizing, magnitude, fluency, patterning, number bonds." }),
     ]),
+
+    el("h3", { text: "Curriculum (NCERT)", style: "align-self:flex-start" }),
+    el("p", { class: "small muted", style: "align-self:flex-start", text: "Each road maps to an India NCERT primary-maths strand:" }),
+    el("ul", { class: "list small" },
+      SKILL_ORDER.map((id) => el("li", { html: `<b>${skillMeta(id).name}</b> — ${NCERT[id]}` }))
+    ),
 
     el("h3", { text: "Accessibility", style: "align-self:flex-start" }),
     toggle("sound", "Sound effects"),

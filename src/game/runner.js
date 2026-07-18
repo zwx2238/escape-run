@@ -4,13 +4,13 @@
 import { Loop } from "../engine/loop.js";
 import { Input } from "../engine/input.js";
 import { Particles } from "../engine/particles.js";
-import { roundRect, shape as drawShape, car as drawCar, spark as drawSpark, cone as drawCone } from "../engine/renderer.js";
+import { roundRect, shape as drawShape, car as drawCar, spark as drawSpark, cone as drawCone, solid as drawSolid, partition as drawPartition } from "../engine/renderer.js";
 import { sfx, startMusic } from "../engine/audio.js";
 import { generateChallenge } from "../skills/index.js";
 import { recordResult } from "../progress/mastery.js";
 import { planMission, markPracticed } from "../progress/scheduler.js";
 import { get, save } from "../progress/save.js";
-import { WORLDS, CARS, CHARACTERS } from "./cosmetics.js";
+import { WORLDS, DUSK_WORLD, CARS, CHARACTERS } from "./cosmetics.js";
 import { drawPip, pipCanvas } from "./mascot.js";
 import { teachContent, hintLine } from "./teach.js";
 import { playVoice } from "../engine/voice.js";
@@ -30,7 +30,8 @@ export class Runner {
     this.onComplete = onComplete;
     this.onQuit = onQuit;
     const st = get();
-    this.world = WORLDS[st.equipped.world] || WORLDS.meadow;
+    // Shape Shadows plays under a twilight "shadow theatre" sky.
+    this.world = focalSkill === "shapes" ? DUSK_WORLD : (WORLDS[st.equipped.world] || WORLDS.meadow);
     this.car = CARS[st.equipped.car] || CARS.classic;
     this.character = CHARACTERS[st.equipped.character] || CHARACTERS.pip;
     this.speedScale = clamp(st.settings.speedScale || 1, 0.5, 1.2);
@@ -245,6 +246,9 @@ export class Runner {
     this.state = "gate";
     this.hud.showBanner(this.challenge.promptText, skillId);
     this.hud.hideHint(); // hint only appears if the child hesitates
+    // Pip reacts to the theme: points when a shadow/silhouette appears.
+    const ptype = this.challenge.prompt && this.challenge.prompt.type;
+    if (ptype === "silhouette" || ptype === "composite") this.setMood("point", 1.6);
     announce(this.challenge.say);
   }
 
@@ -572,7 +576,21 @@ export class Runner {
       ctx.fill();
       ctx.restore();
       if (this.challenge.optionKind === "shape") {
-        drawShape(ctx, t.value.shape, t.x, t.y, size * 0.3, t.value.color);
+        drawShape(ctx, t.value.shape, t.x, t.y, size * 0.3, t.value.color, t.value.rot || 0);
+      } else if (this.challenge.optionKind === "solid") {
+        drawSolid(ctx, t.value.solid, t.x, t.y, size * 0.26, "#5aa9ff");
+      } else if (this.challenge.optionKind === "part") {
+        drawPartition(ctx, t.value.style, t.x, t.y, size * 0.32, t.value.cuts.length,
+          t.value.shaded, { cuts: t.value.cuts, color: t.value.color });
+      } else if (this.challenge.optionKind === "pair") {
+        drawShape(ctx, t.value.pair[0], t.x - size * 0.2, t.y, size * 0.2, "#64748b");
+        drawShape(ctx, t.value.pair[1], t.x + size * 0.2, t.y, size * 0.2, "#94a3b8");
+      } else if (this.challenge.optionKind === "frac") {
+        ctx.fillStyle = colors[1];
+        ctx.font = `900 ${Math.round(size * 0.5)}px ${FONT}`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(t.value.label, t.x, t.y + 2);
       } else {
         ctx.fillStyle = colors[1];
         ctx.font = `900 ${Math.round(size * 0.44)}px ${FONT}`;
@@ -607,6 +625,22 @@ export class Runner {
       this._panelText(ctx, cx, top, `${p.given} + ? = ${p.target}`);
     } else if (p.type === "double" || p.type === "missing") {
       this._panelText(ctx, cx, top, p.text);
+    } else if (p.type === "gtext") {
+      this._panelText(ctx, cx, top, p.text);
+    } else if (p.type === "groups") {
+      this._drawGroups(ctx, cx, top, p);
+    } else if (p.type === "share") {
+      this._drawShare(ctx, cx, top, p);
+    } else if (p.type === "showshape") {
+      this._drawBigShape(ctx, cx, top, p.shape, "#f43f5e");
+    } else if (p.type === "silhouette") {
+      this._drawBigShape(ctx, cx, top, p.shape, "#0b1026", p.rot);
+    } else if (p.type === "composite") {
+      this._drawComposite(ctx, cx, top, p.parts, "#0b1026");
+    } else if (p.type === "partof") {
+      this._drawPartOf(ctx, cx, top, p.total, p.denom);
+    } else if (p.type === "partshow") {
+      this._drawBigFraction(ctx, cx, top, p.style, p.denom, p.on);
     } else if (p.type === "pattern") {
       this._drawPatternPrompt(ctx, cx, top, p);
     }
@@ -654,6 +688,147 @@ export class Runner {
         ctx.fill();
       }
     }
+  }
+
+  _drawGroups(ctx, cx, cy, p) {
+    // Bags of dots side by side (equal groups). Optional caption below.
+    const bags = p.bags, per = p.per;
+    const perCols = per <= 3 ? 1 : 2;
+    const perRows = Math.ceil(per / perCols);
+    const dGap = 15;
+    const bagW = perCols * dGap + 16;
+    const bagH = perRows * dGap + 16;
+    const bagGap = 12;
+    const capH = p.text ? 30 : 0;
+    const w = bags * bagW + (bags - 1) * bagGap + 24;
+    const h = bagH + capH + 24;
+    this._panelBox(ctx, cx, cy, w, h);
+    const startX = cx - (bags * bagW + (bags - 1) * bagGap) / 2;
+    const bagY = cy - h / 2 + 12;
+    for (let b = 0; b < bags; b++) {
+      const bx = startX + b * (bagW + bagGap);
+      ctx.fillStyle = "rgba(20,184,166,.25)";
+      ctx.strokeStyle = "#2dd4bf";
+      ctx.lineWidth = 2;
+      roundRect(ctx, bx, bagY, bagW, bagH, 10);
+      ctx.fill();
+      ctx.stroke();
+      let n = 0;
+      const dx0 = bx + bagW / 2 - ((perCols - 1) * dGap) / 2;
+      const dy0 = bagY + bagH / 2 - ((perRows - 1) * dGap) / 2;
+      ctx.fillStyle = "#ffd23f";
+      for (let r = 0; r < perRows; r++)
+        for (let c = 0; c < perCols && n < per; c++, n++) {
+          ctx.beginPath();
+          ctx.arc(dx0 + c * dGap, dy0 + r * dGap, 5.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+    }
+    if (p.text) {
+      ctx.fillStyle = "#fff";
+      ctx.font = `900 22px ${FONT}`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(p.text, cx, bagY + bagH + 16);
+    }
+  }
+
+  _drawShare(ctx, cx, cy, p) {
+    // A pile of items above, plates below, plus the division caption.
+    const total = p.total, plates = p.plates;
+    const cols = Math.min(6, total);
+    const rows = Math.ceil(total / cols);
+    const dGap = 15, pGap = 10;
+    const plateW = 34;
+    const w = Math.max(cols * dGap + 24, plates * (plateW + pGap) + 24);
+    const h = rows * dGap + 24 + 30 + 30;
+    this._panelBox(ctx, cx, cy, w, h);
+    // pile
+    let n = 0;
+    const dx0 = cx - ((cols - 1) * dGap) / 2;
+    const dy0 = cy - h / 2 + 16;
+    ctx.fillStyle = "#ffd23f";
+    for (let r = 0; r < rows; r++)
+      for (let c = 0; c < cols && n < total; c++, n++) {
+        ctx.beginPath();
+        ctx.arc(dx0 + c * dGap, dy0 + r * dGap, 5.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    // plates
+    const plateY = dy0 + rows * dGap + 14;
+    const px0 = cx - (plates * (plateW + pGap) - pGap) / 2;
+    for (let i = 0; i < plates; i++) {
+      ctx.fillStyle = "#e2e8f0";
+      ctx.strokeStyle = "#94a3b8";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(px0 + i * (plateW + pGap) + plateW / 2, plateY, plateW / 2, plateW / 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.fillStyle = "#fff";
+    ctx.font = `900 22px ${FONT}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(p.text, cx, plateY + 22);
+  }
+
+  _drawBigShape(ctx, cx, cy, kind, color, rot = 0) {
+    const r = 42;
+    this._panelBox(ctx, cx, cy, r * 3, r * 2.7);
+    drawShape(ctx, kind, cx, cy, r, color, rot);
+  }
+
+  _drawComposite(ctx, cx, cy, parts, color) {
+    // Stack the two shapes to make a little object (house, rocket…), as a shadow.
+    const r = 34;
+    this._panelBox(ctx, cx, cy, r * 3, r * 3.4);
+    drawShape(ctx, parts[1], cx, cy - r * 0.95, r * 0.85, color);
+    drawShape(ctx, parts[0], cx, cy + r * 0.55, r, color);
+  }
+
+  _drawPartOf(ctx, cx, cy, total, denom) {
+    // The whole group split into `denom` equal shares (dashed dividers) so the
+    // "fair share" is visible: count one share.
+    const per = total / denom;
+    const perCols = per <= 3 ? per : Math.ceil(per / 2);
+    const perRows = Math.ceil(per / perCols);
+    const dGap = 15;
+    const shareW = perCols * dGap + 14;
+    const shareGap = 10;
+    const shareH = perRows * dGap + 14;
+    const w = denom * shareW + (denom - 1) * shareGap + 24;
+    const h = shareH + 24;
+    this._panelBox(ctx, cx, cy, w, h);
+    const startX = cx - (denom * shareW + (denom - 1) * shareGap) / 2;
+    const y0 = cy - shareH / 2;
+    for (let s = 0; s < denom; s++) {
+      const sx = startX + s * (shareW + shareGap);
+      ctx.strokeStyle = "rgba(255,255,255,.35)";
+      ctx.setLineDash([4, 4]);
+      ctx.lineWidth = 1.5;
+      roundRect(ctx, sx, y0, shareW, shareH, 8);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      let n = 0;
+      const dx0 = sx + shareW / 2 - ((perCols - 1) * dGap) / 2;
+      const dy0 = y0 + shareH / 2 - ((perRows - 1) * dGap) / 2;
+      ctx.fillStyle = "#ffd23f";
+      for (let r = 0; r < perRows; r++)
+        for (let c = 0; c < perCols && n < per; c++, n++) {
+          ctx.beginPath();
+          ctx.arc(dx0 + c * dGap, dy0 + r * dGap, 5.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+    }
+  }
+
+  _drawBigFraction(ctx, cx, cy, style, denom, on) {
+    const r = 42;
+    this._panelBox(ctx, cx, cy, r * 3.2, r * 2.7);
+    const cuts = Array.from({ length: denom }, () => 1 / denom);
+    const shaded = Array.from({ length: denom }, (_, i) => i < on);
+    drawPartition(ctx, style, cx, cy, r, denom, shaded, { cuts, color: "#f97316" });
   }
 
   _drawPatternPrompt(ctx, cx, cy, p) {

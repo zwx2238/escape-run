@@ -4,7 +4,14 @@ import { mulberry32 } from "../src/util.js";
 import { SKILLS, SKILL_ORDER, generateChallenge } from "../src/skills/index.js";
 
 function tokenKey(t) {
-  return typeof t === "object" ? `${t.shape}|${t.color}` : String(t);
+  if (t && typeof t === "object") {
+    if (t.solid) return "solid:" + t.solid;
+    if (t.pair) return "pair:" + [...t.pair].sort().join("+");
+    if (t.cuts) return "part:" + t.style + ":" + t.cuts.join(",");
+    if (t.shape) return "shape:" + t.shape + "|" + (t.color || ""); // shape tiles distinct by shape+colour
+    return JSON.stringify(t);
+  }
+  return String(t);
 }
 
 test("every skill produces well-formed challenges at all levels", () => {
@@ -261,5 +268,188 @@ test("freeze: patterning L1–2 shapes, L3–5 ascending numbers", () => {
         assert.ok(seq[1] > seq[0], "ascending at L3–5");
       }
     }
+  }
+});
+
+// ---- Super Groups (× ÷) ----
+test("groups L1–3: equal groups, correct = bags × per", () => {
+  for (let lvl = 1; lvl <= 3; lvl++) {
+    const rng = mulberry32(1400 + lvl);
+    for (let i = 0; i < 300; i++) {
+      const c = generateChallenge("groups", lvl, rng);
+      assert.equal(c.prompt.type, "groups");
+      assert.equal(c.options[c.correctIndex], c.prompt.bags * c.prompt.per);
+      assert.ok(c.prompt.bags >= 2 && c.prompt.per >= 2);
+      if (lvl >= 2) assert.ok(c.prompt.text, "caption shown");
+    }
+  }
+});
+
+test("groups L4–5,7: symbolic × ÷ / missing factor stay consistent", () => {
+  for (const lvl of [4, 5, 7]) {
+    const rng = mulberry32(1500 + lvl);
+    for (let i = 0; i < 300; i++) {
+      const c = generateChallenge("groups", lvl, rng);
+      assert.equal(c.prompt.type, "gtext");
+      const ans = c.options[c.correctIndex];
+      const t = c.prompt.text;
+      let m;
+      if ((m = t.match(/^(\d+) × (\d+) = \?$/))) assert.equal(ans, +m[1] * +m[2]);
+      else if ((m = t.match(/^\? × (\d+) = (\d+)$/))) assert.equal(ans * +m[1], +m[2]);
+      else if ((m = t.match(/^(\d+) ÷ (\d+) = \?$/))) assert.equal(ans, +m[1] / +m[2]);
+      else assert.fail("unexpected gtext: " + t);
+      for (const o of c.options) assert.ok(o >= 0);
+    }
+  }
+});
+
+test("groups L6: sharing divides evenly, correct = total ÷ plates", () => {
+  const rng = mulberry32(1600);
+  for (let i = 0; i < 300; i++) {
+    const c = generateChallenge("groups", 6, rng);
+    assert.equal(c.prompt.type, "share");
+    assert.equal(c.prompt.total % c.prompt.plates, 0, "shares evenly");
+    assert.equal(c.options[c.correctIndex], c.prompt.total / c.prompt.plates);
+    assert.ok(c.prompt.plates >= 2);
+  }
+});
+
+const SHAPE_CORNERS = { circle: 0, oval: 0, triangle: 3, square: 4, rect: 4, diamond: 4, star: 5 };
+
+test("shapes L1–2: name prompt, correct tile shape matches the target", () => {
+  for (let lvl = 1; lvl <= 2; lvl++) {
+    const rng = mulberry32(1700 + lvl);
+    for (let i = 0; i < 300; i++) {
+      const c = generateChallenge("shapes", lvl, rng);
+      assert.equal(c.prompt.type, "shapename");
+      assert.equal(c.optionKind, "shape");
+      assert.equal(c.options[c.correctIndex].shape, c.prompt.name);
+      if (lvl === 1) {
+        for (const o of c.options) assert.ok(["circle", "square", "triangle"].includes(o.shape));
+      }
+    }
+  }
+});
+
+test("shapes L3: corners answer equals the shown shape's corner count", () => {
+  const rng = mulberry32(1710);
+  for (let i = 0; i < 400; i++) {
+    const c = generateChallenge("shapes", 3, rng);
+    assert.equal(c.prompt.type, "showshape");
+    assert.equal(c.optionKind, "number");
+    assert.equal(c.options[c.correctIndex], SHAPE_CORNERS[c.prompt.shape]);
+  }
+});
+
+test("shapes L4: silhouette — correct tile matches the shadow shape", () => {
+  const rng = mulberry32(1720);
+  for (let i = 0; i < 400; i++) {
+    const c = generateChallenge("shapes", 4, rng);
+    assert.equal(c.prompt.type, "silhouette");
+    assert.equal(c.optionKind, "shape");
+    assert.equal(c.options[c.correctIndex].shape, c.prompt.shape);
+  }
+});
+
+test("shapes L5: solids — correct tile answers the roll/stack question", () => {
+  const rng = mulberry32(1730);
+  for (let i = 0; i < 400; i++) {
+    const c = generateChallenge("shapes", 5, rng);
+    assert.equal(c.prompt.type, "solidq");
+    assert.equal(c.optionKind, "solid");
+    const tile = c.options[c.correctIndex].solid;
+    if (/rolls|round/.test(c.prompt.q)) assert.equal(tile, "ball");
+    if (/stacks/.test(c.prompt.q)) assert.equal(tile, "box");
+    const kinds = new Set(c.options.map((o) => o.solid));
+    assert.equal(kinds.size, 3, "all three solids shown");
+  }
+});
+
+test("shapes L6: equal parts — correct tile is a clean half, others are not", () => {
+  const rng = mulberry32(1740);
+  for (let i = 0; i < 400; i++) {
+    const c = generateChallenge("shapes", 6, rng);
+    assert.equal(c.optionKind, "part");
+    const correct = c.options[c.correctIndex];
+    assert.ok(Math.abs(correct.cuts[0] - 0.5) < 0.001, "correct is halved");
+    c.options.forEach((o, i) => {
+      if (i !== c.correctIndex) assert.ok(Math.abs(o.cuts[0] - 0.5) > 0.02, "distractor not halved");
+    });
+  }
+});
+
+test("shapes L7: compose — correct pair matches the composite's parts", () => {
+  const rng = mulberry32(1750);
+  const norm = (a) => [...a].sort().join("+");
+  for (let i = 0; i < 400; i++) {
+    const c = generateChallenge("shapes", 7, rng);
+    assert.equal(c.prompt.type, "composite");
+    assert.equal(c.optionKind, "pair");
+    assert.equal(norm(c.options[c.correctIndex].pair), norm(c.prompt.parts));
+  }
+});
+
+test("fractions L1: fair share — correct tile is the equal (½,½) cut", () => {
+  const rng = mulberry32(1800);
+  for (let i = 0; i < 400; i++) {
+    const c = generateChallenge("fractions", 1, rng);
+    assert.equal(c.optionKind, "part");
+    const correct = c.options[c.correctIndex];
+    assert.ok(Math.abs(correct.cuts[0] - 0.5) < 0.001);
+    c.options.forEach((o, i) => {
+      if (i !== c.correctIndex) assert.ok(Math.abs(o.cuts[0] - 0.5) > 0.02, "distractor is unequal");
+    });
+  }
+});
+
+test("fractions L2–3: named unit fraction — correct denom matches the word", () => {
+  for (const [lvl, denom] of [[2, 2], [3, 4]]) {
+    const rng = mulberry32(1810 + lvl);
+    for (let i = 0; i < 300; i++) {
+      const c = generateChallenge("fractions", lvl, rng);
+      const correct = c.options[c.correctIndex];
+      assert.equal(correct.cuts.length, denom, "correct has the right number of parts");
+      assert.equal(correct.shaded.filter(Boolean).length, 1, "exactly one shaded part");
+      const denoms = new Set(c.options.map((o) => o.cuts.length));
+      assert.equal(denoms.size, 3, "three different denominators");
+    }
+  }
+});
+
+test("fractions L4–5: fraction of a group divides evenly, correct = total/denom", () => {
+  for (const [lvl, denom] of [[4, 2], [5, 4]]) {
+    const rng = mulberry32(1820 + lvl);
+    for (let i = 0; i < 300; i++) {
+      const c = generateChallenge("fractions", lvl, rng);
+      assert.equal(c.prompt.type, "partof");
+      assert.equal(c.prompt.denom, denom);
+      assert.equal(c.prompt.total % denom, 0, "shares evenly");
+      assert.ok(c.prompt.total <= 20, "stays within 20 (NCERT cap)");
+      assert.equal(c.options[c.correctIndex], c.prompt.total / denom);
+    }
+  }
+});
+
+test("fractions L6: compare — biggest piece is the half (fewest cuts)", () => {
+  const rng = mulberry32(1830);
+  for (let i = 0; i < 400; i++) {
+    const c = generateChallenge("fractions", 6, rng);
+    assert.equal(c.optionKind, "part");
+    assert.equal(c.options[c.correctIndex].cuts.length, 2, "correct is one half");
+    const denoms = c.options.map((o) => o.cuts.length).sort();
+    assert.deepEqual(denoms, [2, 3, 4], "compares ½, ⅓, ¼");
+  }
+});
+
+test("fractions L7: symbols — correct label matches the shaded proportion", () => {
+  const rng = mulberry32(1840);
+  for (let i = 0; i < 400; i++) {
+    const c = generateChallenge("fractions", 7, rng);
+    assert.equal(c.prompt.type, "partshow");
+    assert.equal(c.optionKind, "frac");
+    const v = c.prompt.on / c.prompt.denom;
+    assert.equal(c.options[c.correctIndex].v, v);
+    const labels = new Set(c.options.map((o) => o.label));
+    assert.deepEqual([...labels].sort(), ["¼", "½", "¾"]);
   }
 });

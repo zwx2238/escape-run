@@ -19,6 +19,8 @@ import { showTrophies } from "./game/trophies.js";
 import { dailySkill, claimDaily } from "./progress/daily.js";
 import { applyRunToQuests } from "./progress/quests.js";
 import { checkAchievements } from "./progress/achievements.js";
+import { evaluateSkillUnlocks, isSkillUnlocked } from "./progress/unlocks.js";
+import { showReveal } from "./game/reveal.js";
 
 class App {
   constructor() {
@@ -38,7 +40,7 @@ class App {
       onboarding: () => this.onboarding(),
       play: (skillId) => this.startRun(skillId),
       again: (skillId) => this.startRun(skillId),
-      daily: () => this.startRun(dailySkill(), { daily: true }),
+      daily: () => this.startRun(dailySkill(get()), { daily: true }),
     };
   }
 
@@ -64,8 +66,9 @@ class App {
     const st = get();
     const due = dueSkills(st);
     if (due.length) return due[0];
-    // otherwise the least-developed skill
-    return [...SKILL_ORDER].sort((a, b) => st.skills[a].level - st.skills[b].level)[0];
+    // otherwise the least-developed unlocked skill
+    const open = SKILL_ORDER.filter((id) => isSkillUnlocked(st, id));
+    return [...open].sort((a, b) => st.skills[a].level - st.skills[b].level)[0];
   }
 
   startRun(skillId, opts = {}) {
@@ -92,6 +95,10 @@ class App {
     st.stats.correct += summary.correct;
     st.stats.seen += summary.total;
     if (summary.missionStars >= 3) st.stats.threeStars += 1;
+    // Remember which skills the child has finished a mission in (for badges).
+    if (summary.focal && !st.stats.playedSkills.includes(summary.focal)) {
+      st.stats.playedSkills.push(summary.focal);
+    }
 
     // Base reward + daily bonus.
     let earned = summary.missionStars + Math.floor(summary.sparks / 5);
@@ -107,12 +114,17 @@ class App {
     const questStars = questsDone.reduce((n, q) => n + q.reward, 0);
     st.stats.questsDone += questsDone.length;
     st.stats.starsEarned += earned + questStars;
+    // Did this run open a new road on the Adventure Map?
+    const newSkills = evaluateSkillUnlocks(st);
     recordPlayDay();
     save();
     this.currentIsDaily = false;
 
-    // Balloon-pop bonus round, then results (with all rewards tallied).
+    // Balloon-pop bonus round, then any new-skill reveals, then results.
+    // Super Groups missions turn the bonus into skip-count practice.
+    const countBy = summary.focal === "groups" ? [2, 5, 10][Math.floor(Math.random() * 3)] : null;
     showBalloonPop({
+      countBy,
       onDone: (balloonBonus) => {
         st.stars += balloonBonus;
         st.stats.starsEarned += balloonBonus;
@@ -120,10 +132,26 @@ class App {
         save();
         const limit = st.settings.sessionMinutes;
         const breakDue = limit > 0 && (Date.now() - this.sessionStart) / 60000 >= limit;
-        showResults(summary, earned, this.nav, breakDue, {
+        const toResults = () => showResults(summary, earned, this.nav, breakDue, {
           dailyBonus, quests: questsDone, achievements, balloonBonus,
         });
+        this._revealSkills(newSkills, toResults);
       },
+    });
+  }
+
+  // Show a big "new road unlocked" celebration for each freshly-opened skill,
+  // one after another, then continue to `done`.
+  _revealSkills(metas, done) {
+    if (!metas || !metas.length) return done();
+    const [m, ...rest] = metas;
+    showReveal({
+      title: "New road unlocked!",
+      name: m.name,
+      icon: m.icon,
+      swatch: m.color,
+      subtitle: m.blurb,
+      onClose: () => this._revealSkills(rest, done),
     });
   }
 }

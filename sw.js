@@ -1,17 +1,29 @@
-// Service worker — keeps the game installable & offline while making sure a new
-// deploy actually reaches players (no "clear site data" needed).
+// Service worker — installable & offline, and (critically) a *version-consistent*
+// module graph on every load.
 //
-// Strategy per resource type:
-//   • HTML navigations      → network-first (fresh entry point online, cached
-//                             shell offline) with a short timeout.
-//   • JS / CSS / JSON       → stale-while-revalidate (instant + self-refreshing;
-//                             the next load is always current).
-//   • audio / images / font → cache-first (large, stable; stay fast & offline).
+// The subtle failure this design prevents: with hashless ES modules, if a single
+// document load is served partly by an old worker/cache and partly by a new one,
+// you get errors like "does not provide an export named DUSK_WORLD" — because
+// e.g. a fresh runner.js is paired with a stale cosmetics.js. Two things cause
+// that mix, and we eliminate both:
+//   1. clients.claim() can hand an *in-flight* document to a new worker mid-load
+//      (some modules from the old cache, some from the new). → We never claim;
+//      a document is controlled by exactly one worker for its whole life, and
+//      control only changes on a fresh navigation (reload).
+//   2. A global caches.match() (or stale-while-revalidate writing a second cache)
+//      can shadow one version's file with another's. → For JS/CSS we look up
+//      ONLY in this worker's own versioned caches, so one worker always serves
+//      one self-consistent version.
 //
-// Bump VERSION to proactively surface the in-app "update" toast. Even without a
-// bump, stale-while-revalidate self-heals within one reload, so the worst case
-// is "one reload behind", never "permanently stale".
-const VERSION = "v7";
+// Updates are applied by the page (update.js): tap the toast → the new worker
+// skipWaiting()s and activates → the page reloads once into an all-new graph.
+// We keep the previous version's caches around so a page still controlled by the
+// old worker is never stranded; older versions are pruned on activate.
+//
+// HTML is network-first (fresh entry point online, cached shell offline); media
+// is cache-first (large & stable).
+const VERSION = "v9";
+const VNUM = 9; // numeric form of VERSION, for pruning old caches
 const SHELL_CACHE = `escape-run-shell-${VERSION}`;
 const RUNTIME_CACHE = `escape-run-runtime-${VERSION}`;
 
@@ -42,12 +54,16 @@ const SHELL = [
   "src/progress/daily.js",
   "src/progress/quests.js",
   "src/progress/achievements.js",
+  "src/progress/unlocks.js",
   "src/skills/index.js",
   "src/skills/counting.js",
   "src/skills/comparison.js",
   "src/skills/arithmetic.js",
   "src/skills/patterning.js",
   "src/skills/bonds.js",
+  "src/skills/groups.js",
+  "src/skills/shapes.js",
+  "src/skills/fractions.js",
   "src/game/runner.js",
   "src/game/hud.js",
   "src/game/menu.js",
@@ -77,16 +93,23 @@ self.addEventListener("message", (event) => {
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches
-      .keys()
-      .then((keys) =>
-        Promise.all(
-          keys
-            .filter((k) => k !== SHELL_CACHE && k !== RUNTIME_CACHE)
-            .map((k) => caches.delete(k))
-        )
-      )
-      .then(() => self.clients.claim())
+    (async () => {
+      const keys = await caches.keys();
+      await Promise.all(
+        keys.map((k) => {
+          if (k === SHELL_CACHE || k === RUNTIME_CACHE) return Promise.resolve();
+          const m = k.match(/^escape-run-(?:shell|runtime)-v(\d+)$/);
+          // Keep the immediately-previous version too, so a document still
+          // controlled by the old worker can finish loading consistently.
+          if (m && +m[1] >= VNUM - 1) return Promise.resolve();
+          return caches.delete(k);
+        })
+      );
+      // NOTE: intentionally NO clients.claim(). Claiming can switch the
+      // controller of an in-flight document mid-load and mix module versions
+      // (see header). Control transfers only on the next navigation; the page
+      // reloads itself after an update (update.js).
+    })()
   );
 });
 
@@ -102,7 +125,7 @@ self.addEventListener("fetch", (event) => {
 
   if (isHTML(req)) event.respondWith(networkFirst(req));
   else if (isMedia(url)) event.respondWith(cacheFirst(req));
-  else event.respondWith(staleWhileRevalidate(req));
+  else event.respondWith(cacheFirstVersioned(req)); // JS / CSS / JSON
 });
 
 function cacheable(res) {
@@ -141,11 +164,24 @@ async function cacheFirst(req) {
   }
 }
 
-// Stale-while-revalidate — for JS/CSS/JSON. Serve cache now, refresh for next time.
-async function staleWhileRevalidate(req) {
-  const cached = await caches.match(req);
-  const network = fetch(req)
-    .then((res) => put(req, res))
-    .catch(() => null);
-  return cached || (await network) || Response.error();
+// Look up ONLY in THIS worker's own version caches (never a cross-version global
+// match) so one worker can't serve a mix of module versions in a single load.
+async function matchVersioned(req) {
+  const shell = await caches.open(SHELL_CACHE);
+  const s = await shell.match(req);
+  if (s) return s;
+  const rt = await caches.open(RUNTIME_CACHE);
+  return rt.match(req);
+}
+
+// Cache-first, version-pinned — for JS/CSS/JSON. Updates arrive atomically via a
+// new worker + version bump (never a half-applied refresh of individual files).
+async function cacheFirstVersioned(req) {
+  const hit = await matchVersioned(req);
+  if (hit) return hit;
+  try {
+    return await put(req, await fetch(req));
+  } catch {
+    return (await caches.match(req)) || Response.error();
+  }
 }

@@ -3,6 +3,7 @@
 
 const KEY = "escape-run:v1";
 const SCHEMA_VERSION = 1;
+import { defaultUnlockedSkills, evaluateSkillUnlocks } from "./unlocks.js";
 
 export const SKILL_IDS = [
   "counting",
@@ -10,6 +11,9 @@ export const SKILL_IDS = [
   "arithmetic",
   "patterning",
   "bonds",
+  "groups",
+  "shapes",
+  "fractions",
 ];
 
 function defaultSkill() {
@@ -32,10 +36,10 @@ function defaultState() {
     version: SCHEMA_VERSION,
     stars: 0,
     skills,
-    unlocks: { cars: ["classic"], worlds: ["meadow"], characters: ["pip"] },
+    unlocks: { cars: ["classic"], worlds: ["meadow"], characters: ["pip"], skills: defaultUnlockedSkills() },
     equipped: { car: "classic", character: "pip" },
     streak: { count: 0, lastDay: null, weekDays: [] },
-    stats: { runs: 0, correct: 0, seen: 0, playMs: 0, hints: 0, recovered: 0, threeStars: 0, questsDone: 0, starsEarned: 0 },
+    stats: { runs: 0, correct: 0, seen: 0, playMs: 0, hints: 0, recovered: 0, threeStars: 0, questsDone: 0, starsEarned: 0, playedSkills: [] },
     onboarded: false,
     settings: {
       sound: true,
@@ -89,6 +93,9 @@ export function load() {
     state = defaultState();
   }
   advanceDayIfNeeded();
+  // Silently open any roads the player has already earned (e.g. an existing
+  // save whose Speed Math is already past level 4). No ceremony on load.
+  evaluateSkillUnlocks(state);
   return state;
 }
 

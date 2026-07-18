@@ -2,10 +2,17 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { recordResult, masteryProgress, accuracy } from "../src/progress/mastery.js";
 import { isDue, dueSkills, planMission, nextSkill } from "../src/progress/scheduler.js";
-import { skillMeta } from "../src/skills/index.js";
+import { skillMeta, SKILL_ORDER } from "../src/skills/index.js";
 
 function freshSkill() {
   return { level: 1, box: 1, seen: 0, correct: 0, streak: 0, miss: 0, lastPlayedDay: null, mastered: false };
+}
+
+// A full skills map covering every registered skill (future-proof as skills are added).
+function allFresh() {
+  const skills = {};
+  for (const id of SKILL_ORDER) skills[id] = freshSkill();
+  return skills;
 }
 
 test("mastery: promotes after 3 correct in a row", () => {
@@ -98,6 +105,7 @@ test("scheduler: planMission can interleave review when asked", () => {
   const state = {
     day: 10,
     skills: {
+      ...allFresh(),
       counting: { ...freshSkill(), box: 1, lastPlayedDay: 9 }, // due
       comparison: { ...freshSkill(), box: 1, lastPlayedDay: 9 }, // due
       arithmetic: freshSkill(),
@@ -116,6 +124,7 @@ test("scheduler: dueSkills lists overdue skills first", () => {
   const state = {
     day: 10,
     skills: {
+      ...allFresh(),
       counting: { ...freshSkill(), box: 1, lastPlayedDay: 9 }, // due (interval 1)
       comparison: { ...freshSkill(), box: 5, lastPlayedDay: 9 }, // not due (interval 15)
       arithmetic: freshSkill(), // never played -> due
@@ -133,19 +142,16 @@ test("scheduler: nextSkill rotates and does not repeat the last played skill", (
   const mk = () => ({
     lastPlayedSkill: null,
     day: 0,
-    skills: {
-      counting: freshSkill(), comparison: freshSkill(), arithmetic: freshSkill(),
-      patterning: freshSkill(), bonds: freshSkill(),
-    },
+    skills: allFresh(),
   });
   const s = mk();
-  // all due (fresh) -> first pick is the first in order after "none" = counting
+  // all due (fresh) -> first pick is the first in SKILL_ORDER
   const first = nextSkill(s);
-  assert.equal(first, "counting");
+  assert.equal(first, SKILL_ORDER[0]);
   // after playing it, next should differ
-  s.lastPlayedSkill = "counting";
+  s.lastPlayedSkill = first;
   const second = nextSkill(s);
-  assert.notEqual(second, "counting");
+  assert.notEqual(second, first);
   // rotation is stable/deterministic
   assert.equal(nextSkill(s), second);
 });

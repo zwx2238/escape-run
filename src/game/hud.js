@@ -68,7 +68,10 @@ export class Hud {
 
   showBanner(text, skillId) {
     const m = skillId ? skillMeta(skillId) : null;
-    this.banner.textContent = (m ? m.icon + "  " : "") + text;
+    // Don't prefix the skill icon when the prompt is an equation, or starts with
+    // a number — e.g. "×" before "3 groups of 2" reads like "×3".
+    const looksMathy = /[+\-×÷=?]|[\u2212\u00d7\u00f7\u00bc\u00bd\u00be]/.test(text) || /^\s*\d/.test(text);
+    this.banner.textContent = (m && !looksMathy ? m.icon + "  " : "") + text;
     this.banner.classList.remove("hidden");
   }
 

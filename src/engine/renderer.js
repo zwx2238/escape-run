@@ -90,47 +90,186 @@ export function cone(ctx, cx, cy, s = 1) {
 }
 
 // Draw one of the pattern-token shapes centred at (cx,cy) with given radius.
-export function shape(ctx, kind, cx, cy, r, color) {
+// `rot` (radians) optionally rotates non-round shapes.
+export function shape(ctx, kind, cx, cy, r, color, rot = 0) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  if (rot) ctx.rotate(rot);
   ctx.fillStyle = color;
   ctx.strokeStyle = "rgba(0,0,0,.18)";
   ctx.lineWidth = 2;
   switch (kind) {
     case "circle":
       ctx.beginPath();
-      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
       break;
     case "square":
-      roundRect(ctx, cx - r, cy - r, r * 2, r * 2, r * 0.3);
+      roundRect(ctx, -r, -r, r * 2, r * 2, r * 0.3);
+      ctx.fill();
+      ctx.stroke();
+      break;
+    case "rect":
+      roundRect(ctx, -r * 1.35, -r * 0.75, r * 2.7, r * 1.5, r * 0.25);
+      ctx.fill();
+      ctx.stroke();
+      break;
+    case "oval":
+      ctx.beginPath();
+      ctx.ellipse(0, 0, r * 1.3, r * 0.85, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
       break;
     case "triangle":
       ctx.beginPath();
-      ctx.moveTo(cx, cy - r);
-      ctx.lineTo(cx + r, cy + r);
-      ctx.lineTo(cx - r, cy + r);
+      ctx.moveTo(0, -r);
+      ctx.lineTo(r, r);
+      ctx.lineTo(-r, r);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
       break;
     case "star":
-      star(ctx, cx, cy, 5, r, r * 0.45);
+      star(ctx, 0, 0, 5, r, r * 0.45);
       ctx.fill();
       ctx.stroke();
       break;
     case "diamond":
       ctx.beginPath();
-      ctx.moveTo(cx, cy - r);
-      ctx.lineTo(cx + r, cy);
-      ctx.lineTo(cx, cy + r);
-      ctx.lineTo(cx - r, cy);
+      ctx.moveTo(0, -r);
+      ctx.lineTo(r, 0);
+      ctx.lineTo(0, r);
+      ctx.lineTo(-r, 0);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
       break;
   }
+  ctx.restore();
+}
+
+// A simple 3D solid glyph (for shape-sense levels). kind: "ball" | "box" | "can".
+export function solid(ctx, kind, cx, cy, r, color = "#5aa9ff") {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.strokeStyle = "rgba(0,0,0,.22)";
+  ctx.lineWidth = 2;
+  const dark = shade(color, 45);
+  if (kind === "ball") {
+    const g = ctx.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.2, 0, 0, r);
+    g.addColorStop(0, tint(color, 60));
+    g.addColorStop(1, color);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  } else if (kind === "box") {
+    const s = r * 1.3, d = r * 0.5;
+    // front face
+    ctx.fillStyle = color;
+    ctx.fillRect(-s / 2, -s / 2 + d / 2, s, s);
+    ctx.strokeRect(-s / 2, -s / 2 + d / 2, s, s);
+    // top face
+    ctx.fillStyle = tint(color, 40);
+    ctx.beginPath();
+    ctx.moveTo(-s / 2, -s / 2 + d / 2);
+    ctx.lineTo(-s / 2 + d, -s / 2 - d / 2);
+    ctx.lineTo(s / 2 + d, -s / 2 - d / 2);
+    ctx.lineTo(s / 2, -s / 2 + d / 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // side face
+    ctx.fillStyle = dark;
+    ctx.beginPath();
+    ctx.moveTo(s / 2, -s / 2 + d / 2);
+    ctx.lineTo(s / 2 + d, -s / 2 - d / 2);
+    ctx.lineTo(s / 2 + d, s / 2 - d / 2);
+    ctx.lineTo(s / 2, s / 2 + d / 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  } else if (kind === "can") {
+    const w = r * 1.1, h = r * 1.6, ry = r * 0.32;
+    // body
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(-w, -h / 2);
+    ctx.lineTo(-w, h / 2);
+    ctx.ellipse(0, h / 2, w, ry, 0, Math.PI, 0, true);
+    ctx.lineTo(w, -h / 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // top ellipse
+    ctx.fillStyle = tint(color, 45);
+    ctx.beginPath();
+    ctx.ellipse(0, -h / 2, w, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// A partitioned whole (pie/bar/roti) for fractions & equal-parts questions.
+// style: "pie" | "bar" | "roti". `parts` = number of equal slices; `shaded` =
+// array of booleans marking filled slices. `equal` false draws an unequal cut.
+export function partition(ctx, style, cx, cy, r, parts, shaded = [], opts = {}) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  const fill = opts.color || "#f59e0b";
+  const empty = "#fef3c7";
+  ctx.lineWidth = opts.line || 3;
+  ctx.strokeStyle = "rgba(120,53,15,.55)";
+  const cuts = opts.cuts || equalCuts(parts);
+  if (style === "bar") {
+    const w = r * 2.4, h = r * 1.2;
+    let x = -w / 2;
+    for (let i = 0; i < cuts.length; i++) {
+      const seg = w * cuts[i];
+      ctx.fillStyle = shaded[i] ? fill : empty;
+      ctx.fillRect(x, -h / 2, seg, h);
+      ctx.strokeRect(x, -h / 2, seg, h);
+      x += seg;
+    }
+  } else {
+    // pie / roti (roti = pie with a warmer rim)
+    let a0 = -Math.PI / 2;
+    for (let i = 0; i < cuts.length; i++) {
+      const a1 = a0 + cuts[i] * Math.PI * 2;
+      ctx.fillStyle = shaded[i] ? fill : empty;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, r, a0, a1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      a0 = a1;
+    }
+    ctx.strokeStyle = style === "roti" ? "#d97706" : "rgba(120,53,15,.55)";
+    ctx.lineWidth = style === "roti" ? 4 : ctx.lineWidth;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function equalCuts(parts) {
+  return Array.from({ length: parts }, () => 1 / parts);
+}
+
+function tint(hex, amt) {
+  return shade(hex, -amt);
+}
+function shade(hex, amt) {
+  const n = parseInt(hex.slice(1), 16);
+  const r = Math.max(0, Math.min(255, ((n >> 16) & 255) - amt));
+  const g = Math.max(0, Math.min(255, ((n >> 8) & 255) - amt));
+  const b = Math.max(0, Math.min(255, (n & 255) - amt));
+  return `rgb(${r},${g},${b})`;
 }
 
 // A friendly little car, drawn top-down-ish, centred at (cx, cy).

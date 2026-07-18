@@ -1,7 +1,10 @@
 // Teaching visuals + explanations. Turns a wrong answer into a learning moment
 // ("we do / you do") and powers optional hints and level-up micro-lessons.
 // Renders small canvases with the same art helpers as the game (no assets).
-import { roundRect, star as drawStar, shape as drawShape } from "../engine/renderer.js";
+import { roundRect, star as drawStar, shape as drawShape, solid as drawSolid, partition as drawPartition } from "../engine/renderer.js";
+
+const NAME = { circle: "circle", square: "square", triangle: "triangle", star: "star", rect: "rectangle", oval: "oval" };
+const CORNERS = { circle: 0, oval: 0, triangle: 3, square: 4, rect: 4, diamond: 4, star: 5 };
 
 const FONT = '"Segoe UI Rounded","SF Pro Rounded",ui-rounded,"Nunito",system-ui,sans-serif';
 
@@ -43,6 +46,33 @@ export function teachContent(ch) {
       return teachDouble(p, answer);
     case "missing":
       return teachMissing(p);
+    case "groups":
+      return teachGroups(p, answer);
+    case "share":
+      return teachShare(p, answer);
+    case "gtext":
+      return teachGtext(p, answer);
+    case "shapename":
+      return teachShapeName(p, ch);
+    case "showshape":
+      return teachCorners(p, answer);
+    case "silhouette":
+      return teachSilhouette(p, ch);
+    case "solidq":
+      return teachSolid(ch, answer);
+    case "composite":
+      return teachComposite(p);
+    case "fairshare":
+      return teachFair(ch);
+    case "onehalf":
+    case "onequarter":
+      return teachNamedFraction(p, ch);
+    case "partof":
+      return teachPartOf(p, answer);
+    case "comparefrac":
+      return teachComparePieces(ch);
+    case "partshow":
+      return teachPartShow(p);
     case "pattern":
       return teachPattern(p, answer);
     default:
@@ -60,6 +90,20 @@ export function hintLine(ch) {
     case "bond": return `How many more do you add to ${p.given} to reach ${p.target}?`;
     case "double": return p.op === "double" ? "Add the number to itself." : "Split it into two equal parts.";
     case "missing": return "What number makes both sides match?";
+    case "groups": return `Count the bags: ${p.bags} groups of ${p.per}. Add them up.`;
+    case "share": return `Deal the ${p.total} out onto ${p.plates} plates, one each, until they're gone.`;
+    case "gtext": return p.text.includes("÷") ? "How many equal groups can you share it into?" : "Add the same number again and again.";
+    case "shapename": return p.name === "equal" ? "Equal parts are exactly the same size." : "Look at the sides and corners.";
+    case "showshape": return "Count where two edges meet — those are the corners.";
+    case "silhouette": return "Match the outline — count its sides.";
+    case "solidq": return "Round things roll; flat sides stack.";
+    case "composite": return "Look at the top piece and the bottom piece.";
+    case "fairshare": return "Fair means both parts are exactly the same size.";
+    case "onehalf": return "One half is one of two equal parts.";
+    case "onequarter": return "One quarter is one of four equal parts.";
+    case "partof": return p.denom === 2 ? "Share them into 2 equal groups — count one group." : "Share them into 4 equal groups — count one group.";
+    case "comparefrac": return "Fewer cuts make bigger pieces.";
+    case "partshow": return "Count the shaded parts out of the total parts.";
     case "pattern": return "Look for the part that repeats.";
     default: return "Take your time.";
   }
@@ -235,6 +279,181 @@ function teachMissing(p) {
   return { line: `${p.a} take away ${p.b} leaves ${p.result}.`, node };
 }
 
+// ---- Super Groups (× ÷) ----
+function teachGroups(p, answer) {
+  const bags = p.bags, per = p.per;
+  const bagW = 44, bagH = 44, gap = 10;
+  const w = bags * bagW + (bags - 1) * gap + 16;
+  const node = mini(w, bagH + 16, (ctx) => {
+    for (let b = 0; b < bags; b++) {
+      const bx = 8 + b * (bagW + gap);
+      ctx.fillStyle = "rgba(20,184,166,.2)";
+      ctx.strokeStyle = "#14b8a6";
+      ctx.lineWidth = 2;
+      roundRect(ctx, bx, 8, bagW, bagH, 9);
+      ctx.fill();
+      ctx.stroke();
+      const cols = per <= 3 ? 1 : 2;
+      const rows = Math.ceil(per / cols);
+      let n = 0;
+      const dx0 = bx + bagW / 2 - ((cols - 1) * 13) / 2;
+      const dy0 = 8 + bagH / 2 - ((rows - 1) * 13) / 2;
+      for (let r = 0; r < rows; r++)
+        for (let c = 0; c < cols && n < per; c++, n++) dot(ctx, dx0 + c * 13, dy0 + r * 13, 5, "#f59e0b");
+    }
+  });
+  return { line: `${bags} groups of ${per} is ${p.bags} + ${p.per}s… that makes ${answer}.`, node };
+}
+
+function teachShare(p, answer) {
+  const plates = p.plates;
+  const pw = 52, gap = 12;
+  const w = plates * pw + (plates - 1) * gap + 16;
+  const node = mini(w, 64, (ctx) => {
+    for (let i = 0; i < plates; i++) {
+      const px = 8 + i * (pw + gap) + pw / 2;
+      ctx.fillStyle = "#e2e8f0";
+      ctx.strokeStyle = "#94a3b8";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(px, 42, pw / 2, pw / 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      // the equal share dealt onto each plate
+      const cols = Math.min(3, answer);
+      let n = 0;
+      const dx0 = px - ((cols - 1) * 11) / 2;
+      for (let k = 0; k < answer; k++, n++) {
+        dot(ctx, dx0 + (k % cols) * 11, 20 + Math.floor(k / cols) * 11, 4.5, "#f59e0b");
+      }
+    }
+  });
+  return { line: `${p.total} shared onto ${plates} plates is ${answer} each.`, node };
+}
+
+function teachGtext(p, answer) {
+  const m = p.text.match(/(\d+)\s*×\s*(\d+)/);
+  if (m) {
+    const a = +m[1], b = +m[2];
+    return teachGroups({ bags: Math.min(a, 4), per: Math.min(b, 5), text: p.text }, a * b);
+  }
+  const d = p.text.match(/(\d+)\s*÷\s*(\d+)/);
+  if (d) return teachShare({ total: +d[1], plates: +d[2] }, answer);
+  return { line: `The answer is ${answer}.`, node: null };
+}
+
+// ---- Shape Shadows ----
+function teachShapeName(p, ch) {
+  if (p.name === "equal") {
+    const t = ch.options[ch.correctIndex];
+    const node = mini(90, 90, (ctx) =>
+      drawPartition(ctx, t.style, 45, 45, 34, 2, [], { cuts: [0.5, 0.5], color: "#5aa9ff" })
+    );
+    return { line: "Both parts are exactly the same size — that's equal.", node };
+  }
+  const node = mini(90, 90, (ctx) => drawShape(ctx, p.name, 45, 45, 34, "#f43f5e"));
+  return { line: `This is a ${NAME[p.name] || p.name}.`, node };
+}
+
+function teachCorners(p, answer) {
+  const node = mini(110, 100, (ctx) => {
+    drawShape(ctx, p.shape, 55, 50, 36, "#f43f5e");
+    // mark the corners with little dots
+    const pts = cornerPoints(p.shape, 55, 50, 36);
+    ctx.fillStyle = "#0b1026";
+    for (const [x, y] of pts) dot(ctx, x, y, 5, "#0b1026");
+  });
+  return { line: `A ${NAME[p.shape] || p.shape} has ${answer} corner${answer === 1 ? "" : "s"}.`, node };
+}
+
+function cornerPoints(kind, cx, cy, r) {
+  if (kind === "triangle") return [[cx, cy - r], [cx + r, cy + r], [cx - r, cy + r]];
+  if (kind === "square") return [[cx - r, cy - r], [cx + r, cy - r], [cx + r, cy + r], [cx - r, cy + r]];
+  if (kind === "diamond") return [[cx, cy - r], [cx + r, cy], [cx, cy + r], [cx - r, cy]];
+  if (kind === "rect") return [[cx - r * 1.35, cy - r * 0.75], [cx + r * 1.35, cy - r * 0.75], [cx + r * 1.35, cy + r * 0.75], [cx - r * 1.35, cy + r * 0.75]];
+  return [];
+}
+
+function teachSilhouette(p, ch) {
+  const node = mini(160, 90, (ctx) => {
+    drawShape(ctx, p.shape, 45, 45, 32, "#0b1026", p.rot); // the shadow
+    drawShape(ctx, p.shape, 115, 45, 32, "#f43f5e"); // the real shape
+  });
+  return { line: `The shadow is a ${NAME[p.shape] || p.shape}.`, node };
+}
+
+function teachSolid(ch, answer) {
+  const node = mini(90, 90, (ctx) => drawSolid(ctx, answer.solid, 45, 45, 30, "#5aa9ff"));
+  const why = answer.solid === "ball" ? "It's round, so it rolls." : answer.solid === "box" ? "It has flat sides, so it stacks." : "It rolls on its side.";
+  return { line: why, node };
+}
+
+function teachComposite(p) {
+  const node = mini(120, 120, (ctx) => {
+    drawShape(ctx, p.parts[1], 60, 34, 24, "#f59e0b");
+    drawShape(ctx, p.parts[0], 60, 80, 28, "#5aa9ff");
+  });
+  return { line: `A ${NAME[p.parts[0]] || p.parts[0]} and a ${NAME[p.parts[1]] || p.parts[1]} make it.`, node };
+}
+
+function teachFair(ch) {
+  const t = ch.options[ch.correctIndex];
+  const node = mini(100, 100, (ctx) =>
+    drawPartition(ctx, t.style, 50, 50, 36, 2, [], { cuts: [0.5, 0.5], color: "#f97316" })
+  );
+  return { line: "A fair share cuts it into two equal parts.", node };
+}
+
+function teachNamedFraction(p, ch) {
+  const t = ch.options[ch.correctIndex];
+  const denom = t.cuts.length;
+  const word = denom === 2 ? "half" : "quarter";
+  const node = mini(100, 100, (ctx) =>
+    drawPartition(ctx, t.style, 50, 50, 36, denom, t.shaded, { cuts: t.cuts, color: "#f97316" })
+  );
+  return { line: `The shaded piece is one ${word} — 1 of ${denom} equal parts.`, node };
+}
+
+function teachPartOf(p, answer) {
+  const per = answer;
+  const node = mini(160, 90, (ctx) => {
+    const perCols = Math.min(per, 4);
+    for (let s = 0; s < p.denom; s++) {
+      const bx = 10 + s * (150 / p.denom);
+      ctx.strokeStyle = "#94a3b8";
+      ctx.setLineDash([4, 4]);
+      roundRect(ctx, bx, 20, 150 / p.denom - 8, 50, 8);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      for (let i = 0; i < per; i++) {
+        const c = i % perCols, r = Math.floor(i / perCols);
+        dot(ctx, bx + 10 + c * 14, 34 + r * 16, 5, "#f59e0b");
+      }
+    }
+  });
+  const word = p.denom === 2 ? "half" : "a quarter";
+  return { line: `Share ${p.total} into ${p.denom} equal groups — ${word} is ${per}.`, node };
+}
+
+function teachComparePieces(ch) {
+  const t = ch.options[ch.correctIndex];
+  const node = mini(180, 90, (ctx) => {
+    drawPartition(ctx, "pie", 40, 45, 30, 2, [true, false], { cuts: [0.5, 0.5], color: "#f97316" });
+    drawPartition(ctx, "pie", 140, 45, 30, 4, [true, false, false, false], { cuts: [0.25, 0.25, 0.25, 0.25], color: "#f97316" });
+  });
+  return { line: "Cut into fewer pieces, each piece is bigger. One half beats one quarter.", node };
+}
+
+function teachPartShow(p) {
+  const cuts = Array.from({ length: p.denom }, () => 1 / p.denom);
+  const shaded = Array.from({ length: p.denom }, (_, i) => i < p.on);
+  const label = p.denom === 2 ? "½" : p.on === 1 ? "¼" : "¾";
+  const node = mini(100, 100, (ctx) =>
+    drawPartition(ctx, p.style, 50, 50, 36, p.denom, shaded, { cuts, color: "#f97316" })
+  );
+  return { line: `${p.on} of ${p.denom} parts are shaded — that's ${label}.`, node };
+}
+
 function teachPattern(p, answer) {
   const seq = p.sequence;
   const gap = seq.length > 7 ? 34 : 44; // long two-attribute rows still fit the card
@@ -244,7 +463,6 @@ function teachPattern(p, answer) {
     seq.forEach((item, i) => {
       const x = sx + i * gap;
       if (item == null) {
-        // reveal the answer in the blank
         if (p.kind === "shape") drawShape(ctx, answer.shape, x, 26, 15, answer.color);
         else text(ctx, String(answer), x, 26, "#22c55e");
       } else if (p.kind === "shape") {

@@ -9,7 +9,7 @@ import { sfx } from "../engine/audio.js";
 
 export function showGoals(nav) {
   const st = get();
-  const skillId = dailySkill();
+  const skillId = dailySkill(st);
   const done = isDailyDone(st);
   const m = skillMeta(skillId);
 

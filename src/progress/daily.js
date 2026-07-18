@@ -1,6 +1,7 @@
 // Daily Challenge — one special mission per day (date-seeded) with a bonus star
 // reward. Feeds the flexible streak. Ethical: never punishes a missed day.
 import { SKILL_ORDER } from "../skills/index.js";
+import { unlockedSkills } from "./unlocks.js";
 
 export const DAILY_BONUS = 5;
 
@@ -17,9 +18,11 @@ export function dailyKey(d = new Date()) {
   return d.toDateString();
 }
 
-// Deterministic focal skill for today (same for everyone, changes daily).
-export function dailySkill(key = dailyKey()) {
-  return SKILL_ORDER[hash("daily:" + key) % SKILL_ORDER.length];
+// Deterministic focal skill for today. Changes daily and only ever picks a skill
+// the child has already unlocked (so the daily is always playable).
+export function dailySkill(state, key = dailyKey()) {
+  const pool = state ? unlockedSkills(state) : SKILL_ORDER;
+  return pool[hash("daily:" + key) % pool.length];
 }
 
 export function isDailyDone(state, key = dailyKey()) {
