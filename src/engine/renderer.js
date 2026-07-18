@@ -62,6 +62,33 @@ export function star(ctx, cx, cy, spikes, outer, inner) {
   ctx.closePath();
 }
 
+// A collectible spark — a gold five-point star. `outer` is the star radius.
+export function spark(ctx, cx, cy, outer = 13) {
+  ctx.save();
+  ctx.fillStyle = "#ffd23f";
+  ctx.strokeStyle = "rgba(0,0,0,.15)";
+  ctx.lineWidth = 2;
+  star(ctx, cx, cy, 5, outer, outer * (6 / 13));
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
+// A traffic cone (obstacle). `s` scales it; s = 1 matches the in-game size.
+export function cone(ctx, cx, cy, s = 1) {
+  ctx.save();
+  ctx.fillStyle = "#f97316";
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - 20 * s);
+  ctx.lineTo(cx + 16 * s, cy + 18 * s);
+  ctx.lineTo(cx - 16 * s, cy + 18 * s);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(cx - 12 * s, cy + 2 * s, 24 * s, 5 * s);
+  ctx.restore();
+}
+
 // Draw one of the pattern-token shapes centred at (cx,cy) with given radius.
 export function shape(ctx, kind, cx, cy, r, color) {
   ctx.fillStyle = color;

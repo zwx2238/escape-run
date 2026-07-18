@@ -3,9 +3,26 @@
 // "Show, then guided practice" — minimal reading, big tap targets, skippable.
 import { el, showScreen, announce } from "../ui/dom.js";
 import { pipCanvas } from "./mascot.js";
+import { spark, cone } from "../engine/renderer.js";
 import { sfx, unlock as unlockAudio } from "../engine/audio.js";
 import { playVoice } from "../engine/voice.js";
 import { get, save } from "../progress/save.js";
+
+// A small canvas showing an in-game item (spark or cone), drawn with the same
+// helpers the runner uses so the tutorial always matches gameplay.
+function itemCanvas(kind, size = 52) {
+  const c = document.createElement("canvas");
+  const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  c.width = size * dpr;
+  c.height = size * dpr;
+  c.style.width = c.style.height = size + "px";
+  c.setAttribute("aria-hidden", "true");
+  const ctx = c.getContext("2d");
+  ctx.scale(dpr, dpr);
+  if (kind === "spark") spark(ctx, size / 2, size / 2, 16);
+  else cone(ctx, size / 2, size / 2 + 2, 1.15);
+  return c;
+}
 
 export function showOnboarding(onDone) {
   let step = 0;
@@ -70,16 +87,17 @@ export function showOnboarding(onDone) {
     );
   };
 
-  // Step 2 — collect sparks, dodge cones
+  // Step 2 — collect sparks, dodge cones. Draw the *actual* in-game visuals so
+  // the tutorial matches gameplay exactly.
   const stepCollect = () => {
     const demo = el("div", { class: "onb-demo" }, [
-      el("div", { class: "onb-item", text: "✦" }),
-      el("div", { class: "onb-item cone", text: "🚧" }),
-      el("div", { class: "onb-item", text: "✦" }),
+      el("div", { class: "onb-item" }, [itemCanvas("spark")]),
+      el("div", { class: "onb-item" }, [itemCanvas("cone")]),
+      el("div", { class: "onb-item" }, [itemCanvas("spark")]),
     ]);
     bubble(
       "cheer",
-      "Grab the ✦ sparks to score — and steer around the cones!",
+      "Grab the stars to score — and steer around the cones!",
       demo,
       el("button", { class: "btn good", onclick: () => { sfx.click(); step = 2; stepGate(); } }, "Next"),
       "onb_collect"

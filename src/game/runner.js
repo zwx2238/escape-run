@@ -4,7 +4,7 @@
 import { Loop } from "../engine/loop.js";
 import { Input } from "../engine/input.js";
 import { Particles } from "../engine/particles.js";
-import { roundRect, shape as drawShape, car as drawCar, star as drawStar } from "../engine/renderer.js";
+import { roundRect, shape as drawShape, car as drawCar, spark as drawSpark, cone as drawCone } from "../engine/renderer.js";
 import { sfx, startMusic } from "../engine/audio.js";
 import { generateChallenge } from "../skills/index.js";
 import { recordResult } from "../progress/mastery.js";
@@ -546,24 +546,11 @@ export class Runner {
   }
 
   _drawCone(ctx, x, y) {
-    ctx.fillStyle = "#f97316";
-    ctx.beginPath();
-    ctx.moveTo(x, y - 20);
-    ctx.lineTo(x + 16, y + 18);
-    ctx.lineTo(x - 16, y + 18);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = "#fff";
-    ctx.fillRect(x - 12, y + 2, 24, 5);
+    drawCone(ctx, x, y, 1);
   }
 
   _drawSpark(ctx, x, y) {
-    ctx.fillStyle = "#ffd23f";
-    ctx.strokeStyle = "rgba(0,0,0,.15)";
-    ctx.lineWidth = 2;
-    drawStar(ctx, x, y, 5, 13, 6);
-    ctx.fill();
-    ctx.stroke();
+    drawSpark(ctx, x, y, 13);
   }
 
   _drawGate(ctx, W, H) {
