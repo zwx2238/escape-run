@@ -96,7 +96,7 @@ export function hintLine(ch) {
     case "shapename": return p.name === "equal" ? "Equal parts are exactly the same size." : "Look at the sides and corners.";
     case "showshape": return "Count where two edges meet — those are the corners.";
     case "silhouette": return "Match the outline — count its sides.";
-    case "solidq": return "Round things roll; flat sides stack.";
+    case "solidq": return "A ball is round all over; a box is all flat; a can is both.";
     case "composite": return "Look at the top piece and the bottom piece.";
     case "fairshare": return "Fair means both parts are exactly the same size.";
     case "onehalf": return "One half is one of two equal parts.";
@@ -384,7 +384,11 @@ function teachSilhouette(p, ch) {
 
 function teachSolid(ch, answer) {
   const node = mini(90, 90, (ctx) => drawSolid(ctx, answer.solid, 45, 45, 30, "#5aa9ff"));
-  const why = answer.solid === "ball" ? "It's round, so it rolls." : answer.solid === "box" ? "It has flat sides, so it stacks." : "It rolls on its side.";
+  const why = answer.solid === "ball"
+    ? "A ball is round all over, so it rolls every way."
+    : answer.solid === "box"
+    ? "A box has only flat sides, so it stacks and never rolls."
+    : "A can has flat ends and a round side, so it can roll and stack.";
   return { line: why, node };
 }
 

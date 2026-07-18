@@ -3,6 +3,15 @@
 import { el } from "../ui/dom.js";
 import { skillMeta } from "../skills/index.js";
 
+// Whether a prompt should suppress the leading skill icon: true for equations,
+// prompts starting with a number, or ones naming a fraction (½/¼/¾) — where the
+// icon would misread (e.g. "×" before "3 groups of 2" → "×3", or "½" before
+// "Tap ¼"). A bare "?" in a plain question ("How many dots?") must NOT count —
+// equation prompts always carry an operator or "=".
+export function looksMathy(text) {
+  return /[+\-×÷=]|[\u2212\u00d7\u00f7\u00bc\u00bd\u00be]/.test(text) || /^\s*\d/.test(text);
+}
+
 export class Hud {
   constructor(onPause) {
     this.score = el("span", { text: "0" });
@@ -68,10 +77,7 @@ export class Hud {
 
   showBanner(text, skillId) {
     const m = skillId ? skillMeta(skillId) : null;
-    // Don't prefix the skill icon when the prompt is an equation, or starts with
-    // a number — e.g. "×" before "3 groups of 2" reads like "×3".
-    const looksMathy = /[+\-×÷=?]|[\u2212\u00d7\u00f7\u00bc\u00bd\u00be]/.test(text) || /^\s*\d/.test(text);
-    this.banner.textContent = (m && !looksMathy ? m.icon + "  " : "") + text;
+    this.banner.textContent = (m && !looksMathy(text) ? m.icon + "  " : "") + text;
     this.banner.classList.remove("hidden");
   }
 

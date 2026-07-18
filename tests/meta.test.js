@@ -4,15 +4,34 @@ import { dailySkill, isDailyDone, claimDaily, DAILY_BONUS, dailyKey } from "../s
 import { ensureQuests, applyRunToQuests } from "../src/progress/quests.js";
 import { checkAchievements } from "../src/progress/achievements.js";
 import { SKILL_ORDER } from "../src/skills/index.js";
+import { looksMathy } from "../src/game/hud.js";
+
+// ---- banner icon suppression ----
+test("banner: plain questions keep the skill icon; equations/fractions don't", () => {
+  // Natural-language questions (even with a trailing "?") should show the icon.
+  for (const t of ["How many dots?", "What comes next?", "How many corners?",
+    "Which piece is biggest?", "Which shows one half?", "Tap the SMALLER number"]) {
+    assert.equal(looksMathy(t), false, `icon kept for: ${t}`);
+  }
+  // Equations, number-led prompts and fraction symbols should suppress the icon.
+  for (const t of ["? + 1 = 7", "3 × ? = 6", "12 ÷ 3 = ?", "3 groups of 2",
+    "2 groups of 3", "Tap ½", "Tap ¼", "Tap ¾"]) {
+    assert.equal(looksMathy(t), true, `icon suppressed for: ${t}`);
+  }
+});
 
 // ---- daily ----
 test("daily: skill is deterministic per day and valid", () => {
-  const a = dailySkill("Mon Jan 01 2026");
-  const b = dailySkill("Mon Jan 01 2026");
-  assert.equal(a, b);
+  const st = { unlocks: { skills: [...SKILL_ORDER] } }; // all roads open
+  const a = dailySkill(st, "Mon Jan 01 2026");
+  const b = dailySkill(st, "Mon Jan 01 2026");
+  assert.equal(a, b); // same day + state -> same skill
   assert.ok(SKILL_ORDER.includes(a));
-  // different days can differ; at least it stays valid
-  assert.ok(SKILL_ORDER.includes(dailySkill("Tue Jan 02 2026")));
+  // a different day is still valid (and may differ)
+  assert.ok(SKILL_ORDER.includes(dailySkill(st, "Tue Jan 02 2026")));
+  // only unlocked skills are ever chosen
+  const locked = { unlocks: { skills: ["counting"] } };
+  assert.equal(dailySkill(locked, "Mon Jan 01 2026"), "counting");
 });
 
 test("daily: claim awards bonus once", () => {

@@ -351,15 +351,19 @@ test("shapes L4: silhouette — correct tile matches the shadow shape", () => {
   }
 });
 
-test("shapes L5: solids — correct tile answers the roll/stack question", () => {
+test("shapes L5: solids — each question has exactly one unambiguous answer", () => {
   const rng = mulberry32(1730);
+  const ANSWER = {
+    "Which is round all over?": "ball",
+    "Which has only flat sides?": "box",
+    "Which can roll and stack?": "can",
+  };
   for (let i = 0; i < 400; i++) {
     const c = generateChallenge("shapes", 5, rng);
     assert.equal(c.prompt.type, "solidq");
     assert.equal(c.optionKind, "solid");
-    const tile = c.options[c.correctIndex].solid;
-    if (/rolls|round/.test(c.prompt.q)) assert.equal(tile, "ball");
-    if (/stacks/.test(c.prompt.q)) assert.equal(tile, "box");
+    assert.ok(ANSWER[c.prompt.q], "known question: " + c.prompt.q);
+    assert.equal(c.options[c.correctIndex].solid, ANSWER[c.prompt.q]);
     const kinds = new Set(c.options.map((o) => o.solid));
     assert.equal(kinds.size, 3, "all three solids shown");
   }
@@ -443,6 +447,8 @@ test("fractions L6: compare — biggest piece is the half (fewest cuts)", () => 
 
 test("fractions L7: symbols — correct label matches the shaded proportion", () => {
   const rng = mulberry32(1840);
+  const correctLanes = new Set();
+  const firstLaneLabels = new Set();
   for (let i = 0; i < 400; i++) {
     const c = generateChallenge("fractions", 7, rng);
     assert.equal(c.prompt.type, "partshow");
@@ -451,5 +457,11 @@ test("fractions L7: symbols — correct label matches the shaded proportion", ()
     assert.equal(c.options[c.correctIndex].v, v);
     const labels = new Set(c.options.map((o) => o.label));
     assert.deepEqual([...labels].sort(), ["¼", "½", "¾"]);
+    correctLanes.add(c.correctIndex);
+    firstLaneLabels.add(c.options[0].label);
   }
+  // Lanes must shuffle: the answer isn't pinned to one lane, and the symbols
+  // aren't in a fixed order (otherwise a child learns position, not the symbol).
+  assert.deepEqual([...correctLanes].sort(), [0, 1, 2], "answer appears in every lane");
+  assert.equal(firstLaneLabels.size, 3, "the left lane shows different symbols");
 });

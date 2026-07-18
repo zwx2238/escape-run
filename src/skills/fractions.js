@@ -127,7 +127,9 @@ const FRACS = [
 function nameSymbol(level, rng) {
   const style = pick(rng, ["pie", "bar", "roti"]);
   const target = pick(rng, FRACS);
-  const options = FRACS.map((f) => ({ label: f.label, v: f.v }));
+  // Shuffle the lanes so the symbol's position isn't a giveaway (the child must
+  // read ½ / ¼ / ¾ rather than learn "½ is always the left lane").
+  const options = shuffle(rng, FRACS.map((f) => ({ label: f.label, v: f.v })));
   return {
     skillId: "fractions",
     level,

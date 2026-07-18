@@ -95,12 +95,14 @@ function silhouette(level, rng) {
   };
 }
 
-// L5 — 3D intuition: which solid rolls / stacks?
+// L5 — 3D intuition: which solid matches a property? Wording is deliberately
+// unambiguous so exactly one of ball/box/can is ever correct (a can rolls AND
+// stacks, so "which rolls?"/"which stacks?" would be wrong for it).
 function solids(level, rng) {
   const q = pick(rng, [
-    { text: "Which one rolls?", say: "Which one can roll?", answer: "ball" },
-    { text: "Which one stacks?", say: "Which one stacks up neatly?", answer: "box" },
-    { text: "Which is round like a ball?", say: "Which is round like a ball?", answer: "ball" },
+    { text: "Which is round all over?", say: "Which one is round all over, like a ball?", answer: "ball" },
+    { text: "Which has only flat sides?", say: "Which one has only flat sides?", answer: "box" },
+    { text: "Which can roll and stack?", say: "Which one can both roll and stack?", answer: "can" },
   ]);
   const all = ["ball", "box", "can"];
   const options = shuffle(rng, all.map((solid) => ({ solid })));
