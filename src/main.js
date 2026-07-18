@@ -5,6 +5,7 @@ import { syncSystemPrefs } from "./progress/settings.js";
 import { dueSkills } from "./progress/scheduler.js";
 import { SKILL_ORDER } from "./skills/index.js";
 import { stopMusic, unlock as unlockAudio } from "./engine/audio.js";import { clearOverlays } from "./ui/dom.js";
+import { registerServiceWorker } from "./engine/update.js";
 import { Runner } from "./game/runner.js";
 import { showMenu } from "./game/menu.js";
 import { showOnboarding } from "./game/onboarding.js";
@@ -135,9 +136,6 @@ const unlockOnce = () => unlockAudio();
 window.addEventListener("pointerdown", unlockOnce, { once: true });
 window.addEventListener("keydown", unlockOnce, { once: true });
 
-// Register the service worker for offline play (progressive enhancement).
-if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => {
-    navigator.serviceWorker.register("sw.js").catch(() => {});
-  });
-}
+// Register the service worker (offline + self-updating; shows an update toast
+// when a new version is deployed).
+registerServiceWorker();
