@@ -151,8 +151,12 @@ p { margin: 0; line-height: 1.4; }
 
 .row { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
 /* Two-button rows inside a card share the width instead of stacking, so menus
-   stay short on small phones. */
-.card .row > .btn { flex: 1 1 0; min-width: 0; white-space: nowrap; padding: 0 14px; }
+   stay short on small phones. Long labels wrap gracefully instead of spilling
+   past the pill. */
+.card .row > .btn {
+  flex: 1 1 0; min-width: 0; padding: 0 12px;
+  white-space: normal; overflow-wrap: break-word; line-height: 1.15;
+}
 .col { display: flex; flex-direction: column; gap: 12px; align-items: center; }
 .grow { flex: 1; }
 

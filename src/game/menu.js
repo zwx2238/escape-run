@@ -36,7 +36,7 @@ export function showMenu(nav) {
       ]
     ),
     el("div", { class: "row" }, [
-      el("button", { class: "btn secondary", onclick: () => { sfx.click(); nav.map(); } }, "🗺 Adventure Map"),
+      el("button", { class: "btn secondary", onclick: () => { sfx.click(); nav.map(); } }, "🗺 Map"),
       el("button", { class: "btn secondary", onclick: () => { sfx.click(); nav.garage(); } }, "🚗 Garage"),
     ]),
     el("div", { class: "row" }, [

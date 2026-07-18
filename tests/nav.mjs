@@ -32,7 +32,7 @@ const clickText = async (re) => {
 const heading = () => page.evaluate(() => (document.querySelector("h2")?.textContent || document.querySelector("h1")?.textContent || "").trim());
 
 // Menu -> Adventure Map
-console.log("map:", await clickText(/Adventure Map/), await heading());
+console.log("map:", await clickText(/🗺 Map/), await heading());
 // pick a skill card (starts a run) then quit via pause
 await page.evaluate(() => document.querySelector(".world")?.click());
 await new Promise((r) => setTimeout(r, 300));
