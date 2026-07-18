@@ -36,9 +36,10 @@ export function recordResult(skillObj, skillId, correct) {
     }
   }
 
-  // Mastered = reached top level and holding it well.
+  // Mastered = reached top level and holding it well. Sticky: once earned it is
+  // never taken away, so raising the level ceiling can't strip badges.
   const wasMastered = skillObj.mastered;
-  skillObj.mastered = skillObj.level >= max && (skillObj.box || 1) >= 4;
+  if (skillObj.level >= max && (skillObj.box || 1) >= 4) skillObj.mastered = true;
   if (skillObj.mastered && !wasMastered) evt.mastered = true;
 
   return evt;

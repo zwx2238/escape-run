@@ -276,7 +276,8 @@ export class Runner {
     const py = this.playerY();
     this.gateElapsed += dt;
     this._maybeOfferHint();
-    const dy = this.speed * dt;
+    // Reading-heavy challenges can slow the tiles a little (challenge.pace ≤ 1).
+    const dy = this.speed * (this.challenge.pace || 1) * dt;
     for (const t of this.tiles) t.y += dy;
     if (this.tiles[0].y >= py) {
       this._evaluate();
@@ -612,11 +613,13 @@ export class Runner {
     const cx = W / 2;
     const top = Math.max(132, this.r.H * 0.15);
     if (p.type === "dots") {
-      this._drawDots(ctx, cx, top, p.count);
+      this._drawDots(ctx, cx, top, p.count, p.grouped);
     } else if (p.type === "expr") {
       this._panelText(ctx, cx, top, p.text);
     } else if (p.type === "bond") {
       this._panelText(ctx, cx, top, `${p.given} + ? = ${p.target}`);
+    } else if (p.type === "double" || p.type === "missing") {
+      this._panelText(ctx, cx, top, p.text);
     } else if (p.type === "pattern") {
       this._drawPatternPrompt(ctx, cx, top, p);
     }
@@ -631,7 +634,9 @@ export class Runner {
   }
 
   _panelText(ctx, cx, cy, text) {
-    this._panelBox(ctx, cx, cy, 220, 74);
+    ctx.font = `900 40px ${FONT}`;
+    const w = Math.max(220, Math.ceil(ctx.measureText(text).width) + 44);
+    this._panelBox(ctx, cx, cy, w, 74);
     ctx.fillStyle = "#fff";
     ctx.font = `900 40px ${FONT}`;
     ctx.textAlign = "center";
@@ -639,21 +644,26 @@ export class Runner {
     ctx.fillText(text, cx, cy + 2);
   }
 
-  _drawDots(ctx, cx, cy, count) {
-    const cols = Math.min(5, Math.ceil(Math.sqrt(count)));
+  _drawDots(ctx, cx, cy, count, grouped) {
+    // Grouped mode lays dots in rows of ten (with a mid-row breath after five)
+    // so children can count "tens, then extras" instead of one by one.
+    const cols = grouped ? Math.min(10, count) : Math.min(5, Math.ceil(Math.sqrt(count)));
     const rows = Math.ceil(count / cols);
-    const gap = 26;
-    const w = cols * gap + 30;
+    const gap = grouped ? 24 : 26;
+    const midGap = grouped && cols > 5 ? 10 : 0;
+    const radius = grouped ? 8 : 9;
+    const w = cols * gap + midGap + 30;
     const h = rows * gap + 30;
     this._panelBox(ctx, cx, cy, w, h);
     let n = 0;
-    const startX = cx - ((cols - 1) * gap) / 2;
+    const startX = cx - ((cols - 1) * gap + midGap) / 2;
     const startY = cy - ((rows - 1) * gap) / 2;
     ctx.fillStyle = "#ffd23f";
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols && n < count; c++, n++) {
+        const x = startX + c * gap + (c >= 5 ? midGap : 0);
         ctx.beginPath();
-        ctx.arc(startX + c * gap, startY + r * gap, 9, 0, Math.PI * 2);
+        ctx.arc(x, startY + r * gap, radius, 0, Math.PI * 2);
         ctx.fill();
       }
     }
@@ -661,7 +671,8 @@ export class Runner {
 
   _drawPatternPrompt(ctx, cx, cy, p) {
     const seq = p.sequence;
-    const gap = 46;
+    // Shrink the gap when a long sequence wouldn't fit the screen width.
+    const gap = Math.min(46, (this.r.W - 28) / seq.length);
     const w = seq.length * gap + 20;
     this._panelBox(ctx, cx, cy, w, 64);
     const startX = cx - ((seq.length - 1) * gap) / 2;
@@ -675,7 +686,7 @@ export class Runner {
         ctx.textBaseline = "middle";
         ctx.fillText("?", x, cy + 2);
       } else if (p.kind === "shape") {
-        drawShape(ctx, item.shape, x, cy, 16, item.color);
+        drawShape(ctx, item.shape, x, cy, Math.min(16, gap * 0.36), item.color);
       } else {
         ctx.fillStyle = "#fff";
         ctx.font = `900 26px ${FONT}`;

@@ -46,7 +46,7 @@ function dashboard(nav) {
     return el("div", { style: "width:100%" }, [
       el("div", { class: "row", style: "justify-content:space-between;width:100%" }, [
         el("b", { text: m.name }),
-        el("span", { class: "small muted", text: `Lvl ${sk.level} · ${acc}% acc` }),
+        el("span", { class: "small muted", text: `Lvl ${sk.level}/${m.maxLevel} · ${acc}% acc` }),
       ]),
       el("div", { class: "bar", style: "margin:4px 0 2px" }, [el("i", { style: `width:${pct}%` })]),
       el("p", { class: "small muted", text: m.blurb }),

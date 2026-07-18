@@ -150,6 +150,9 @@ p { margin: 0; line-height: 1.4; }
 .btn.good:active { box-shadow: 0 3px 0 #059669; }
 
 .row { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+/* Two-button rows inside a card share the width instead of stacking, so menus
+   stay short on small phones. */
+.card .row > .btn { flex: 1 1 0; min-width: 0; white-space: nowrap; padding: 0 14px; }
 .col { display: flex; flex-direction: column; gap: 12px; align-items: center; }
 .grow { flex: 1; }
 
@@ -216,7 +219,7 @@ p { margin: 0; line-height: 1.4; }
 .world .bar { flex: 0 0 8px; height: 8px; margin-top: 2px; }
 
 /* ---------- Parent zone ---------- */
-.sheet-scroll { width: min(560px, 100%); max-height: 88vh; max-height: 88dvh; overflow-y: auto; }
+.sheet-scroll { width: min(560px, 100%); max-height: calc(100dvh - 40px); overflow-y: auto; -webkit-overflow-scrolling: touch; }
 .stat { display: flex; align-items: center; justify-content: space-between; gap: 10px;
   background: #f6f8ff; border-radius: 14px; padding: 12px 14px; }
 .bar { flex: 1; height: 10px; background: #e2e8f0; border-radius: 999px; overflow: hidden; }
@@ -347,4 +350,30 @@ body.high-contrast .chip { border-color: #000; }
 
 @media (prefers-reduced-motion: reduce) {
   .screen { animation: none; }
+}
+
+/* ---------- Compact layout for short viewports (most phones) ----------
+   Tightens spacing and element sizes so the core screens (menu, goals, map,
+   results) fit without scrolling on common phone heights. Long list/settings
+   screens (garage, trophies, grown-ups) remain scrollable by design. Tap
+   targets stay >= 48px. */
+@media (max-height: 750px) {
+  .screen { gap: 10px; padding: max(10px, env(safe-area-inset-top)) 16px max(10px, env(safe-area-inset-bottom)); }
+  .card { padding: 18px 16px; gap: 10px; }
+  .logo { font-size: clamp(30px, 10vw, 46px); }
+  .btn { min-height: 56px; font-size: 18px; }
+  .btn.big { min-height: 62px; font-size: 21px; }
+  .btn.ghost { min-height: 44px; font-size: 15px; }
+  .stars { font-size: 36px; }
+  .sheet-scroll { max-height: calc(100dvh - 24px); }
+}
+@media (max-height: 670px) {
+  .screen { gap: 7px; }
+  .card { padding: 14px 14px; gap: 8px; }
+  .logo { font-size: clamp(26px, 9vw, 40px); }
+  .btn { min-height: 50px; font-size: 17px; }
+  .btn.big { min-height: 56px; font-size: 20px; }
+  .btn.ghost { min-height: 40px; }
+  .tagline { font-size: 13px; }
+  .stars { font-size: 30px; }
 }

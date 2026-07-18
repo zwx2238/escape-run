@@ -66,6 +66,14 @@ other parents and teachers to read, fork, and improve.
 | **Patterning** | *What's Next? — extend the pattern* | Builds algebraic reasoning and executive function. |
 | **Number bonds / make-10** | *Make It Whole — part-whole composition* | Composing/decomposing number is core number sense. |
 
+**Upper levels (6–7).** Each skill extends past its original cap for kids who
+master the basics: doubles & halves and missing-number equations (`? + 4 = 9` —
+early algebraic reasoning) in *Speed Math*, bridging through ten and
+place-value parts (`30 + ? = 34`) in *Make It Whole*, counting in rows of ten
+in *Number Fuel*, transposed-digit comparisons (34 vs 43) in *Big & Small*, and
+descending & two-attribute patterns in *What's Next?*. Number-line estimation
+(Siegler & Booth) is on the roadmap but not yet in the game.
+
 **How difficulty, review & feedback work**
 
 - **Adaptive difficulty (ZPD).** Each skill levels up after a short run of

@@ -15,6 +15,8 @@ export const ACHIEVEMENTS = [
     check: (s) => s.streak.count >= 7 },
   { id: "climber", name: "Level Up", icon: "⬆️", desc: "Reach level 2 in any skill",
     check: (s) => SKILL_ORDER.some((id) => s.skills[id].level >= 2) },
+  { id: "trailblazer", name: "Trailblazer", icon: "🧭", desc: "Reach level 6 in any skill",
+    check: (s) => SKILL_ORDER.some((id) => s.skills[id].level >= 6) },
   { id: "master_one", name: "Skill Master", icon: "🏅", desc: "Master a skill",
     check: (s) => SKILL_ORDER.some((id) => s.skills[id].mastered) },
   { id: "master_all", name: "Grand Master", icon: "👑", desc: "Master all 5 skills",

@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { recordResult, masteryProgress, accuracy } from "../src/progress/mastery.js";
 import { isDue, dueSkills, planMission, nextSkill } from "../src/progress/scheduler.js";
+import { skillMeta } from "../src/skills/index.js";
 
 function freshSkill() {
   return { level: 1, box: 1, seen: 0, correct: 0, streak: 0, miss: 0, lastPlayedDay: null, mastered: false };
@@ -41,11 +42,19 @@ test("mastery: Leitner box rises on correct, resets on miss", () => {
 
 test("mastery: reaches mastered at top level with high box", () => {
   const s = freshSkill();
-  s.level = 5;
+  s.level = skillMeta("counting").maxLevel;
   s.box = 3;
   const evt = recordResult(s, "counting", true); // box -> 4
   assert.equal(s.mastered, true);
   assert.equal(evt.mastered, true);
+});
+
+test("mastery: mastered is sticky when the ceiling rises", () => {
+  const s = freshSkill();
+  s.level = 6; // above the old cap, below the new one
+  s.mastered = true;
+  recordResult(s, "counting", false);
+  assert.equal(s.mastered, true, "a miss never strips the badge");
 });
 
 test("mastery: accuracy and progress are sane", () => {

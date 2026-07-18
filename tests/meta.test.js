@@ -87,6 +87,17 @@ test("achievements: first mission unlocks once", () => {
   assert.equal(checkAchievements(s).some((a) => a.id === "first_mission"), false);
 });
 
+test("achievements: trailblazer unlocks at level 6", () => {
+  const s = achState();
+  s.skills.arithmetic.level = 6;
+  const ids = checkAchievements(s).map((a) => a.id);
+  assert.ok(ids.includes("trailblazer"));
+  // and not before
+  const s2 = achState();
+  s2.skills.arithmetic.level = 5;
+  assert.ok(!checkAchievements(s2).map((a) => a.id).includes("trailblazer"));
+});
+
 test("achievements: grand master requires all skills mastered", () => {
   const s = achState();
   for (const id of SKILL_ORDER) s.skills[id].mastered = true;
